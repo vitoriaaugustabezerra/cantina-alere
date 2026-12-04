@@ -140,6 +140,17 @@ async function ativarPush(){ // chamar dentro de um toque do usuário
 const avisoFeito=new Set();
 function registrarAviso(o){if(!pushSub||!db||o.st==='entregue')return;const id=rowO(o).id;if(avisoFeito.has(id))return;avisoFeito.add(id);
  db.from('avisos').insert({pedido_id:id,endpoint:pushSub.endpoint,sub:pushSub.toJSON()}).then(({error})=>{if(error&&error.code!=='23505')avisoFeito.delete(id)},()=>avisoFeito.delete(id))}
+async function testarPush(){
+ if(IOS&&!INSTALADO)return net('No iPhone o aviso só funciona pelo ícone da Tela de Início: Compartilhar → Adicionar à Tela de Início.',true);
+ if(!PUSH_OK)return net('Este navegador não aceita avisos. Use o Chrome (Android) ou o ícone da Tela de Início (iPhone).',true);
+ if('Notification' in window&&Notification.permission==='denied')return net('As notificações estão bloqueadas para este site. Libere nas configurações do navegador (ícone de cadeado ao lado do endereço).',true);
+ net('Preparando o teste…');
+ if(!await ativarPush()||!pushSub)return net('Não consegui ativar os avisos neste aparelho. Confira se permitiu as notificações.',true);
+ try{const r=await fetch(CONF.url+'/functions/v1/'+(CONF.funcao||'avisar-pronto'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({teste:true,sub:pushSub.toJSON()})});const j=await r.json();
+  if(j.teste>=200&&j.teste<300)net('Aviso de teste enviado! Deve aparecer em alguns segundos. Se não aparecer, as notificações do navegador estão desligadas no celular.');
+  else net('O serviço de avisos recusou ('+(j.teste||r.status)+'). Me mande um print desta mensagem. '+(j.detalhe||j.erro||''),true)}
+ catch(e){net('Não consegui falar com o servidor de avisos. Confira a internet.',true)}
+ setTimeout(()=>net(''),15000)}
 const avisados=new Set();
 function mandarPronto(id){if(avisados.has(id))return;avisados.add(id);
  fetch(CONF.url+'/functions/v1/'+(CONF.funcao||'avisar-pronto'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({id})}).catch(()=>avisados.delete(id))}
@@ -206,7 +217,7 @@ function aluno(){if(!aberto())return fechadaHTML('Pedidos fechados agora')+`<sec
   ${err?`<p class="err" role="alert">${esc(err)}</p>`:''}
   <button class="go" data-a="pay">Pagar ${brl(tot)}</button>
  </aside></div></section>
- <section class="band"><h2>Meus pedidos</h2><p class="note" style="margin:6px 0 0">Quando a cantina marcar seu pedido como pronto, você recebe um aviso no celular, mesmo com o site fechado.${IOS&&!INSTALADO?' <b>No iPhone:</b> toque em Compartilhar → <b>Adicionar à Tela de Início</b> e faça o pedido por lá, senão o aviso só chega com o site aberto.':''}${'Notification' in window&&!notifOk?' <button class="chip" data-a="notif" style="margin-left:6px">Ativar avisos e testar o som</button>':''}</p><div id="track" style="margin-top:12px">${track()}</div></section>
+ <section class="band"><h2>Meus pedidos</h2><p class="note" style="margin:6px 0 0">Quando a cantina marcar seu pedido como pronto, você recebe um aviso no celular, mesmo com o site fechado.${IOS&&!INSTALADO?' <b>No iPhone:</b> toque em Compartilhar → <b>Adicionar à Tela de Início</b> e faça o pedido por lá, senão o aviso só chega com o site aberto.':''}${db&&CONF.vapid?' <button class="chip" data-a="testpush" style="margin-left:6px">Testar aviso no celular</button>':''}${'Notification' in window&&!notifOk?' <button class="chip" data-a="notif" style="margin-left:6px">Ativar avisos e testar o som</button>':''}</p><div id="track" style="margin-top:12px">${track()}</div></section>
  ${n?`<button class="fab" data-a="tobag">Ver sacola · ${n} ${n>1?'itens':'item'} · ${brl(tot)}</button>`:''}`}
 function track(){const mine=S.orders.filter(o=>S.mine.includes(o.n)).reverse();
  if(!mine.length)return'<p class="note">Quando você fizer um pedido, ele aparece aqui e muda de status sozinho quando a cozinha atualizar.</p>';
@@ -371,6 +382,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else setTimeout(()=>modal(`<h2>Pedido feito, ${esc(o.nome.split(' ')[0])}!</h2><div class="big">#${o.n}</div><p>${o.slot===BALCAO?'Retire no balcão da cantina quando quiser.':`Retire no intervalo das <b>${esc(o.slot)}</b> no balcão da cantina.`} Acompanhe o status em “Meus pedidos”.</p><button class="go" data-a="close">Entendi</button>`),50)}
  else if(a==='close'){closeModal();return}
  else if(a==='toastok'){$('#toast').hidden=true;return}
+ else if(a==='testpush'){prepararSom();testarPush();return}
  else if(a==='notif'){prepararSom();if(PUSH_OK&&db&&CONF.vapid)ativarPush().then(()=>render());else try{Notification.requestPermission().then(p=>{notifOk=p==='granted';render()}).catch(()=>{})}catch(e){};chime(false,true);return}
  else if(a==='somon'){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();somOn=true;chime(true)}catch(e){alerta='Este aparelho não permitiu tocar som.'}}
  else if(a==='somoff'){somOn=false}

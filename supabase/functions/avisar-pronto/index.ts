@@ -50,7 +50,11 @@ const resp = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
-    const { id } = await req.json();
+    const { id, teste, sub } = await req.json();
+    if (teste && sub && typeof sub.endpoint === 'string') { // botão "Testar aviso" do site
+      const r = await sendPush(sub, JSON.stringify({ title: 'Cantina Alere', body: 'Teste: os avisos de pedido pronto estão funcionando neste aparelho.', tag: 'teste', url: SITE }), VAPID, SITE);
+      return resp({ teste: r.status, detalhe: r.ok ? '' : (await r.text()).slice(0, 300) });
+    }
     if (typeof id !== 'string' || id.length > 40) return resp({ erro: 'id inválido' }, 400);
     const q = encodeURIComponent(id);
     const p = await (await fetch(`${BASE}/rest/v1/pedidos?id=eq.${q}&select=n,dados`, { headers: H })).json();
