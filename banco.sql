@@ -1,0 +1,42 @@
+-- Cantina Alere: cria as tabelas do site.
+-- Cole tudo no Supabase → SQL Editor → New query → Run.
+
+create table if not exists pedidos (
+  id     text primary key,          -- dia + número do pedido
+  dia    date not null,
+  n      int  not null,
+  dados  jsonb not null,
+  criado timestamptz not null default now()
+);
+create index if not exists pedidos_dia on pedidos (dia);
+
+create table if not exists vales (
+  id     text primary key,
+  dia    date not null,
+  usado  boolean not null default false,
+  dados  jsonb not null,
+  criado timestamptz not null default now()
+);
+
+create table if not exists config (
+  chave text primary key,
+  valor jsonb
+);
+
+alter table pedidos enable row level security;
+alter table vales   enable row level security;
+alter table config  enable row level security;
+
+-- O site pode ler, criar e atualizar. Ninguém apaga pelo site.
+create policy "ler"       on pedidos for select using (true);
+create policy "criar"     on pedidos for insert with check (true);
+create policy "atualizar" on pedidos for update using (true);
+create policy "ler"       on vales   for select using (true);
+create policy "criar"     on vales   for insert with check (true);
+create policy "atualizar" on vales   for update using (true);
+create policy "ler"       on config  for select using (true);
+create policy "criar"     on config  for insert with check (true);
+create policy "atualizar" on config  for update using (true);
+
+-- Atualização na hora (pedido novo aparece na cozinha sem recarregar)
+alter publication supabase_realtime add table pedidos, vales, config;

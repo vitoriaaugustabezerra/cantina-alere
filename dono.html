@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantina Alere — Área do dono</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="badge"><img class="logo" src="logo.webp" alt="Cantina Alere"></span><small>Sabor, cuidado e qualidade.</small></div>
+  <script>window.LOGO=document.querySelector(".logo").src</script>
+  <nav class="tabs" aria-label="Modos">
+    <a href="#aluno" data-r="aluno">Aluno</a><a href="#pais" data-r="pais">Pais</a><a href="#totem" data-r="totem">Totem</a><a href="#cozinha" data-r="cozinha">Cozinha</a><a href="#painel" data-r="painel">Painel TV</a><a href="#dono" data-r="dono">Dono</a>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="toast" class="toast" role="alert" hidden></div>
+<div class="modal" id="modal" hidden><div class="box pop" id="box" role="dialog" aria-modal="true"></div></div>
+<script>window.TELA="dono"</script>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</body>
+</html>
