@@ -1,8 +1,5 @@
-// Ligação com o banco de dados (Supabase).
-// Cole aqui o "Project URL" e a chave "anon public" do seu projeto
-// (Supabase → Project Settings → API). Enquanto estiver assim,
-// o site funciona em modo demonstração, só no próprio aparelho.
+// Ligação com o banco de dados (Supabase). Só a chave pública (publishable) vai aqui.
 window.CANTINA_CONFIG = {
-  url: 'COLE_AQUI_O_PROJECT_URL',
-  chave: 'COLE_AQUI_A_CHAVE_ANON'
+  url: 'https://manwjdmemfjqopehrctp.supabase.co',
+  chave: 'sb_publishable_fAa3bSPAdNTuRm3cbjD60Q_qQzOWrgV'
 };
