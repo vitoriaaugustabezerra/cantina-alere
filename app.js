@@ -14,7 +14,7 @@ const CAT=[
  ['Energéticos','can',[['Monster 473 ml',15],['Red Bull 250 ml',14]]]];
 const MENU=CAT.flatMap(([c,ic,its],ci)=>its.map(([nome,preco,ad],ii)=>({id:ci+'-'+ii,cat:c,ic,nome,preco,ad:!!ad})));
 const CATS=['Todos',...CAT.map(c=>c[0])];
-const ADDS=[['frango','Frango',3],['queijo','Queijo',2],['presunto','Presunto',2]];
+const ADDS=[['frango','Frango',3],['queijo','Queijo',2],['presunto','Presunto',2],['ovo','Ovo',2]];
 const SLOTS=['08h20','09h00','09h25','10h00','11h20','14h40','15h35','16h00','17h00'];
 const smin=x=>+x.slice(0,2)*60+ +x.slice(3);
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -77,11 +77,11 @@ const rowV=v=>({id:v.n,dia:diaDe(v.t),usado:!!v.usado,dados:v});
 function net(msg,erro){let el=document.getElementById('net');if(!msg){el&&el.remove();return}if(!el){el=document.createElement('div');el.id='net';el.setAttribute('role','status');document.body.appendChild(el)}el.className='net'+(erro?' erro':'');el.textContent=msg}
 function falhou(e){syncErr=(e&&e.message)||'erro';net('Sem conexão com o banco. Tentando de novo…',true)}
 function ok(){if(syncErr){syncErr='';net('')}}
-async function up(tab,row,map,key){try{const{error}=await db.from(tab).upsert(row);if(error)throw error;ok()}catch(e){delete map[key];falhou(e)}}
+async function up(tab,row,map,key){try{const{error}=await db.from(tab).upsert(row);if(error)throw error;ok();if(tab==='pedidos'&&row.dados.st==='pronto'&&typeof mandarPronto==='function')mandarPronto(row.id)}catch(e){delete map[key];falhou(e)}}
 async function inserir(o){
  for(let i=0;i<12;i++){
   let error;try{({error}=await db.from('pedidos').insert(rowO(o)))}catch(e){error=e}
-  if(!error){pend.delete(o);noBanco.add(o);base.o[o.n]=JSON.stringify(o);ok();save();return}
+  if(!error){pend.delete(o);noBanco.add(o);base.o[o.n]=JSON.stringify(o);ok();save();if(S.mine.includes(o.n))registrarAviso(o);return}
   if(error.code!=='23505'){pend.delete(o);falhou(error);return}
   // outro aparelho pegou o mesmo número ao mesmo tempo: usa o próximo
   const old=o.n;o.n=proxN();const mi=S.mine.indexOf(old);if(mi>=0)S.mine[mi]=o.n;saveLocal();
@@ -124,6 +124,25 @@ async function iniciar(){
  setInterval(rever,15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)rever()});
  window.addEventListener('online',rever)}
+
+// ---------- Aviso de pedido pronto com o site fechado (Web Push) ----------
+const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent),INSTALADO=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let swReg=null,pushSub=null;
+if(PUSH_OK&&['aluno','pais'].includes(window.TELA||''))navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;return r.pushManager.getSubscription()}).then(x=>{pushSub=x;if(x)S.mine.forEach(n=>{const o=S.orders.find(y=>y.n===n);o&&noBanco.has(o)&&registrarAviso(o)})}).catch(()=>{});
+const b64u=t=>{const p='='.repeat((4-t.length%4)%4),r=atob((t+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function ativarPush(){ // chamar dentro de um toque do usuário
+ if(!PUSH_OK||!db||!CONF.vapid)return false;
+ try{const p=await Notification.requestPermission();notifOk=p==='granted';if(!notifOk)return false;
+  swReg=swReg||await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  pushSub=await swReg.pushManager.getSubscription()||await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CONF.vapid)});
+  S.mine.forEach(n=>{const o=S.orders.find(y=>y.n===n);o&&noBanco.has(o)&&registrarAviso(o)});return true}catch(e){return false}}
+const avisoFeito=new Set();
+function registrarAviso(o){if(!pushSub||!db||o.st==='entregue')return;const id=rowO(o).id;if(avisoFeito.has(id))return;avisoFeito.add(id);
+ db.from('avisos').insert({pedido_id:id,endpoint:pushSub.endpoint,sub:pushSub.toJSON()}).then(({error})=>{if(error&&error.code!=='23505')avisoFeito.delete(id)},()=>avisoFeito.delete(id))}
+const avisados=new Set();
+function mandarPronto(id){if(avisados.has(id))return;avisados.add(id);
+ fetch(CONF.url+'/functions/v1/avisar-pronto',{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({id})}).catch(()=>avisados.delete(id))}
 const carts={aluno:{},totem:{}};
 const form={nome:'',turma:'',slot:'',pag:'Pix',obs:''};
 let paisMode=false,busca='',vf={nome:'',turma:'',resp:'',valor:15,outro:'',obs:''},verr='',kslot='',estQ='',cat='Todos',kcat='Todos',kstep='splash',kname='',kpag='Pix',kdone=null,err='',ktimer=0,opt=null,owner=false,pin='',pinErr='',email='',entrando=false;
@@ -184,7 +203,7 @@ function aluno(){if(!aberto())return fechadaHTML('Pedidos fechados agora')+`<sec
   ${err?`<p class="err" role="alert">${esc(err)}</p>`:''}
   <button class="go" data-a="pay">Pagar ${brl(tot)}</button>
  </aside></div></section>
- <section class="band"><h2>Meus pedidos</h2><p class="note" style="margin:6px 0 0">Quando a cantina marcar seu pedido como pronto, aparece um aviso aqui, com som e vibração. Deixe esta página aberta.${'Notification' in window&&!notifOk?' <button class="chip" data-a="notif" style="margin-left:6px">Ativar avisos e testar o som</button>':''}</p><div id="track" style="margin-top:12px">${track()}</div></section>
+ <section class="band"><h2>Meus pedidos</h2><p class="note" style="margin:6px 0 0">Quando a cantina marcar seu pedido como pronto, você recebe um aviso no celular, mesmo com o site fechado.${IOS&&!INSTALADO?' <b>No iPhone:</b> toque em Compartilhar → <b>Adicionar à Tela de Início</b> e faça o pedido por lá, senão o aviso só chega com o site aberto.':''}${'Notification' in window&&!notifOk?' <button class="chip" data-a="notif" style="margin-left:6px">Ativar avisos e testar o som</button>':''}</p><div id="track" style="margin-top:12px">${track()}</div></section>
  ${n?`<button class="fab" data-a="tobag">Ver sacola · ${n} ${n>1?'itens':'item'} · ${brl(tot)}</button>`:''}`}
 function track(){const mine=S.orders.filter(o=>S.mine.includes(o.n)).reverse();
  if(!mine.length)return'<p class="note">Quando você fizer um pedido, ele aparece aqui e muda de status sozinho quando a cozinha atualizar.</p>';
@@ -230,7 +249,7 @@ const keys=()=>new Set([...S.orders.map(o=>'o'+o.n),...S.vales.map(v=>'v'+v.n)])
 let vistos=keys();
 function tom(f,t0,d,vol){const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g).connect(actx.destination);o.start(t0);o.stop(t0+d+0.05)}
 const stMine={};S.orders.forEach(o=>{if(S.mine.includes(o.n))stMine[o.n]=o.st});
-let notifOk=false;
+let notifOk='Notification' in window&&Notification.permission==='granted';
 function prepararSom(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
 function avisarPronto(o){const t=$('#toast');t.innerHTML=`<div><b>Seu pedido está pronto!</b><span>${esc(o.nome.split(' ')[0])}, retire o pedido #${o.n} no balcão${o.slot&&o.slot!==BALCAO&&o.slot!=='Agora (totem)'?' ('+esc(o.slot)+')':''}.</span></div><button data-a="toastok">Ok</button>`;t.hidden=false;
  chime(true,true);try{navigator.vibrate&&navigator.vibrate([300,150,300,150,500])}catch(e){}
@@ -344,12 +363,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='pay'){const c=carts.aluno,tot=sum(c);
   err=!count(c)?'Adicione pelo menos um item.':faltaEst(c)?`${item(faltaEst(c)).nome}: só restam ${estOf(faltaEst(c))} no estoque. Ajuste a sacola.`:!form.nome.trim()?'Escreva o nome do aluno.':!form.turma?'Escolha a turma.':(semIntervalo()&&(form.slot=BALCAO),!form.slot)?'Escolha o horário de retirada.':fechado(form.slot)?'Esse horário já encerrou. Escolha o próximo.':estoura(c,form.slot)?`${form.slot} não tem vaga para todos os ${item(estoura(c,form.slot)).nome.toLowerCase()}s da sacola. Tire um ou escolha outro horário.`:form.pag==='Crédito'&&S.saldo<tot?'Saldo de crédito insuficiente.':'';
   if(!err){payBox(tot,'aluno');return}}
- else if(a==='ok'){prepararSom();closeModal();const o=place(m);stMine[o.n]=o.st;
+ else if(a==='ok'){prepararSom();if(m!=='totem')ativarPush();closeModal();const o=place(m);stMine[o.n]=o.st;
   if(m==='totem'){kdone=o;kstep='done';clearTimeout(ktimer);ktimer=setTimeout(()=>{if(kstep==='done'){kstep='splash';kname='';route()==='totem'&&render()}},15000)}
   else setTimeout(()=>modal(`<h2>Pedido feito, ${esc(o.nome.split(' ')[0])}!</h2><div class="big">#${o.n}</div><p>${o.slot===BALCAO?'Retire no balcão da cantina quando quiser.':`Retire no intervalo das <b>${esc(o.slot)}</b> no balcão da cantina.`} Acompanhe o status em “Meus pedidos”.</p><button class="go" data-a="close">Entendi</button>`),50)}
  else if(a==='close'){closeModal();return}
  else if(a==='toastok'){$('#toast').hidden=true;return}
- else if(a==='notif'){prepararSom();try{Notification.requestPermission().then(p=>{notifOk=p==='granted';render()}).catch(()=>{})}catch(e){};chime(false,true);return}
+ else if(a==='notif'){prepararSom();if(PUSH_OK&&db&&CONF.vapid)ativarPush().then(()=>render());else try{Notification.requestPermission().then(p=>{notifOk=p==='granted';render()}).catch(()=>{})}catch(e){};chime(false,true);return}
  else if(a==='somon'){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();somOn=true;chime(true)}catch(e){alerta='Este aparelho não permitiu tocar som.'}}
  else if(a==='somoff'){somOn=false}
  else if(a==='somtest'){chime(true);return}

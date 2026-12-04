@@ -44,3 +44,16 @@ create policy "atualizar" on config  for update using (true);
 
 -- Atualização na hora (pedido novo aparece na cozinha sem recarregar)
 alter publication supabase_realtime add table pedidos, vales, config;
+
+-- Avisos de "pedido pronto" no celular (site fechado)
+create table if not exists avisos (
+  pedido_id text not null,
+  endpoint  text not null,
+  sub       jsonb not null,
+  criado    timestamptz not null default now(),
+  primary key (pedido_id, endpoint)
+);
+grant insert on avisos to anon, authenticated;
+alter table avisos enable row level security;
+drop policy if exists "criar" on avisos;
+create policy "criar" on avisos for insert with check (true);
