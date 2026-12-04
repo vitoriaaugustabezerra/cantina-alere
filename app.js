@@ -28,7 +28,8 @@ const BALCAO='Retirada no balcão';
 const slotsHoje=()=>{if(semIntervalo())return[];const h=horario();return h?SLOTS.filter(x=>smin(x)<=h[1]):SLOTS};
 const fechado=x=>{const n=nowMin();if(S.teste&&!SLOTS.some(y=>smin(y)-corte()>n))return false;return smin(x)-corte()<=n};
 const fechadaHTML=(t)=>`<section class="hero"><h1>${t}</h1><p>A cantina recebe pedidos pelo site de <b>${HTXT}</b>.</p></section>`;
-const TURMAS=['6º A','6º B','7º A','7º B','8º A','8º B','9º A','9º B','1º EM','2º EM','3º EM'];
+const TURMAS=['1º ano','2º ano','3º ano','4º ano','5º ano','6º ano','7º ano','8º ano','9º ano','1º EM','2º EM','3º EM','Pré-vestibular'];
+const FUNC='Funcionário';
 const STS=['novo','preparando','pronto','entregue'];
 const STL={novo:'Recebido',preparando:'Preparando',pronto:'Pronto para retirar',entregue:'Entregue'};
 const N='#1d3461',G='#b8955a',B='#2b5ea8',BR='#7a4a2a';
@@ -155,7 +156,7 @@ const avisados=new Set();
 function mandarPronto(id){if(avisados.has(id))return;avisados.add(id);
  fetch(CONF.url+'/functions/v1/'+(CONF.funcao||'avisar-pronto'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({id})}).catch(()=>avisados.delete(id))}
 const carts={aluno:{},totem:{}};
-const form={nome:'',turma:'',slot:'',pag:'Pix',obs:''};
+const form={nome:'',turma:'',tipo:'',slot:'',pag:'Pix',obs:''};
 let paisMode=false,busca='',vf={nome:'',turma:'',resp:'',valor:15,outro:'',obs:''},verr='',kslot='',estQ='',cat='Todos',kcat='Todos',kstep='splash',kname='',kpag='Pix',kdone=null,err='',ktimer=0,opt=null,owner=false,pin='',pinErr='',email='',entrando=false;
 const PIN='1234';
 const ROUTES=['aluno','pais','totem','cozinha','painel','dono'];
@@ -208,8 +209,9 @@ function aluno(){if(!aberto())return fechadaHTML('Pedidos fechados agora')+`<sec
  <aside class="bag" id="bag"><h2>Sua sacola</h2>
   ${n?bagLines(c,"aluno")+`<button class="ghost" data-a="clear" style="min-height:36px;font-size:14px">Esvaziar sacola</button>`:'<p class="note">Nada ainda. Toque em “Adicionar” no cardápio.</p>'}
   <div class="total"><span>Total</span><span>${brl(tot)}</span></div>
-  ${paisMode?`<label for="resp">Seu nome (responsável)</label><input id="resp" data-f="resp" value="${esc(form.resp||'')}" placeholder="Ex.: Ana, mãe da Maria">`:''}<label for="nome">Nome do aluno</label><input id="nome" data-f="nome" value="${esc(form.nome)}" autocomplete="name">
-  <label for="turma">Turma</label><select id="turma" data-f="turma"><option value="">Escolha</option>${TURMAS.map(t=>`<option ${t===form.turma?'selected':''}>${t}</option>`).join('')}</select>
+  ${paisMode?`<label for="resp">Seu nome (responsável)</label><input id="resp" data-f="resp" value="${esc(form.resp||'')}" placeholder="Ex.: Ana, mãe da Maria">`:''}${paisMode?'':`<label>Você é</label><div class="wrap"><button class="chip" data-a="tipo" data-v="aluno" aria-pressed="${form.tipo==='aluno'}">Aluno</button><button class="chip" data-a="tipo" data-v="func" aria-pressed="${form.tipo==='func'}">Funcionário</button></div>`}
+  <label for="nome">${paisMode||form.tipo==='aluno'?'Nome do aluno':'Seu nome'}</label><input id="nome" data-f="nome" value="${esc(form.nome)}" autocomplete="name">
+  ${paisMode||form.tipo==='aluno'?`<label for="turma">Turma</label><select id="turma" data-f="turma"><option value="">Escolha</option>${TURMAS.map(t=>`<option ${t===form.turma?'selected':''}>${t}</option>`).join('')}</select>`:''}
   ${semIntervalo()?`<label>Retirada</label><p class="obs" style="margin:0">Hoje é dia de prova e não tem intervalo. O pedido fica separado no balcão com o seu nome.</p>`:cartHora(carts.aluno)?slotPicker():`<label>Retirada</label><p class="obs" style="margin:0">Retire no balcão quando quiser, é só falar o seu nome. Só cuscuz, tapioca e misto têm horário.</p>`}
   <label for="obs">Observação (sabor, sem açúcar…)</label><textarea id="obs" data-f="obs">${esc(form.obs)}</textarea>
   <label>Pagamento</label><div class="wrap">${['Pix','Cartão','Crédito'].map(p=>`<button class="chip" data-a="pag" data-v="${p}" aria-pressed="${p===form.pag}">${p==='Crédito'?'Crédito da cantina':p}</button>`).join('')}</div>
@@ -375,13 +377,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='tobag'){$('#bag').scrollIntoView({behavior:'smooth'});return}
  else if(a==='pay'&&!aberto()){}
  else if(a==='pay'){const c=carts.aluno,tot=sum(c);
-  err=!count(c)?'Adicione pelo menos um item.':faltaEst(c)?`${item(faltaEst(c)).nome}: só restam ${estOf(faltaEst(c))} no estoque. Ajuste a sacola.`:!form.nome.trim()?'Escreva o nome do aluno.':!form.turma?'Escolha a turma.':((semIntervalo()||!cartHora(c))?(form.slot=BALCAO):(form.slot===BALCAO&&(form.slot='')),!form.slot)?'Escolha o horário de retirada.':fechado(form.slot)?'Esse horário já encerrou. Escolha o próximo.':estoura(c,form.slot)?`${form.slot} não tem vaga para todos os ${item(estoura(c,form.slot)).nome.toLowerCase()}s da sacola. Tire um ou escolha outro horário.`:form.pag==='Crédito'&&S.saldo<tot?'Saldo de crédito insuficiente.':'';
+  err=!count(c)?'Adicione pelo menos um item.':faltaEst(c)?`${item(faltaEst(c)).nome}: só restam ${estOf(faltaEst(c))} no estoque. Ajuste a sacola.`:(!paisMode&&!form.tipo)?'Diga se você é aluno ou funcionário.':!form.nome.trim()?'Escreva o nome.':(form.tipo==='func'&&!paisMode&&(form.turma=FUNC),!form.turma)?'Escolha a turma.':((semIntervalo()||!cartHora(c))?(form.slot=BALCAO):(form.slot===BALCAO&&(form.slot='')),!form.slot)?'Escolha o horário de retirada.':fechado(form.slot)?'Esse horário já encerrou. Escolha o próximo.':estoura(c,form.slot)?`${form.slot} não tem vaga para todos os ${item(estoura(c,form.slot)).nome.toLowerCase()}s da sacola. Tire um ou escolha outro horário.`:form.pag==='Crédito'&&S.saldo<tot?'Saldo de crédito insuficiente.':'';
   if(!err){payBox(tot,'aluno');return}}
  else if(a==='ok'){prepararSom();if(m!=='totem')ativarPush();closeModal();const o=place(m);stMine[o.n]=o.st;
   if(m==='totem'){kdone=o;kstep='done';clearTimeout(ktimer);ktimer=setTimeout(()=>{if(kstep==='done'){kstep='splash';kname='';route()==='totem'&&render()}},15000)}
   else setTimeout(()=>modal(`<h2>Pedido feito, ${esc(o.nome.split(' ')[0])}!</h2><div class="big">#${o.n}</div><p>${o.slot===BALCAO?'Retire no balcão da cantina quando quiser.':`Retire no intervalo das <b>${esc(o.slot)}</b> no balcão da cantina.`} Acompanhe o status em “Meus pedidos”.</p><button class="go" data-a="close">Entendi</button>`),50)}
  else if(a==='close'){closeModal();return}
  else if(a==='toastok'){$('#toast').hidden=true;return}
+ else if(a==='tipo'){form.tipo=v;if(v==='func')form.turma=FUNC;else if(form.turma===FUNC)form.turma=''}
  else if(a==='testpush'){prepararSom();testarPush();return}
  else if(a==='notif'){prepararSom();if(PUSH_OK&&db&&CONF.vapid)ativarPush().then(()=>render());else try{Notification.requestPermission().then(p=>{notifOk=p==='granted';render()}).catch(()=>{})}catch(e){};chime(false,true);return}
  else if(a==='somon'){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();somOn=true;chime(true)}catch(e){alerta='Este aparelho não permitiu tocar som.'}}
