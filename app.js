@@ -142,7 +142,7 @@ function registrarAviso(o){if(!pushSub||!db||o.st==='entregue')return;const id=r
  db.from('avisos').insert({pedido_id:id,endpoint:pushSub.endpoint,sub:pushSub.toJSON()}).then(({error})=>{if(error&&error.code!=='23505')avisoFeito.delete(id)},()=>avisoFeito.delete(id))}
 const avisados=new Set();
 function mandarPronto(id){if(avisados.has(id))return;avisados.add(id);
- fetch(CONF.url+'/functions/v1/avisar-pronto',{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({id})}).catch(()=>avisados.delete(id))}
+ fetch(CONF.url+'/functions/v1/'+(CONF.funcao||'avisar-pronto'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CONF.chave},body:JSON.stringify({id})}).catch(()=>avisados.delete(id))}
 const carts={aluno:{},totem:{}};
 const form={nome:'',turma:'',slot:'',pag:'Pix',obs:''};
 let paisMode=false,busca='',vf={nome:'',turma:'',resp:'',valor:15,outro:'',obs:''},verr='',kslot='',estQ='',cat='Todos',kcat='Todos',kstep='splash',kname='',kpag='Pix',kdone=null,err='',ktimer=0,opt=null,owner=false,pin='',pinErr='',email='',entrando=false;
