@@ -23,6 +23,10 @@ create table if not exists config (
   valor jsonb
 );
 
+-- Deixa o site (chave anon) usar as tabelas
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on pedidos, vales, config to anon, authenticated;
+
 alter table pedidos enable row level security;
 alter table vales   enable row level security;
 alter table config  enable row level security;
