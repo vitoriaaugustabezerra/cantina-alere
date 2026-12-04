@@ -126,7 +126,7 @@ async function iniciar(){
  window.addEventListener('online',rever)}
 const carts={aluno:{},totem:{}};
 const form={nome:'',turma:'',slot:'',pag:'Pix',obs:''};
-let paisMode=false,busca='',vf={nome:'',turma:'',resp:'',valor:15,outro:'',obs:''},verr='',kslot='',estQ='',cat='Todos',kcat='Todos',kstep='splash',kname='',kpag='Pix',kdone=null,err='',ktimer=0,opt=null,owner=false,pin='',pinErr='';
+let paisMode=false,busca='',vf={nome:'',turma:'',resp:'',valor:15,outro:'',obs:''},verr='',kslot='',estQ='',cat='Todos',kcat='Todos',kstep='splash',kname='',kpag='Pix',kdone=null,err='',ktimer=0,opt=null,owner=false,pin='',pinErr='',email='',entrando=false;
 const PIN='1234';
 const ROUTES=['aluno','pais','totem','cozinha','painel','dono'];
 const TELA=window.TELA||'';
@@ -286,9 +286,10 @@ function painel(){const pr=S.orders.filter(o=>o.st==='pronto').slice(-6).reverse
  <div><h2 style="color:#fff">Preparando</h2>${pp.map(o=>`<div class="tvp">${esc(o.nome)} · ${o.n}</div>`).join('')||'<p style="color:#cfd7ea">—</p>'}</div></div>
  <p class="note" style="color:#aab4cc;margin-top:24px">Para uma TV perto do balcão: chama o aluno pelo nome quando a cozinha marca “pronto”.</p></section>`}
 
-function dono(){if(!owner)return`<div class="band"><form class="lock" id="pinf"><h2>Área do dono</h2><p class="note">Vendas e faturamento ficam só aqui. Na demonstração, a senha é 1234.</p>
- <label for="pin">Senha</label><input id="pin" data-f="pin" type="password" inputmode="numeric" autocomplete="off" value="">
- ${pinErr?`<p class="err" role="alert">${pinErr}</p>`:''}<button class="go" type="submit">Entrar</button></form></div>`;
+function dono(){if(!owner)return`<div class="band"><form class="lock" id="pinf"><h2>Área do dono</h2><p class="note">Vendas e faturamento ficam só aqui.${db?'':' Na demonstração, a senha é 1234.'}</p>
+ ${db?`<label for="email">E-mail</label><input id="email" data-f="email" type="email" autocomplete="username" value="${esc(email)}">`:''}
+ <label for="pin">Senha</label><input id="pin" data-f="pin" type="password" ${db?'autocomplete="current-password"':'inputmode="numeric" autocomplete="off"'} value="">
+ ${pinErr?`<p class="err" role="alert">${pinErr}</p>`:''}<button class="go" type="submit" ${entrando?'disabled':''}>${entrando?'Entrando…':'Entrar'}</button></form></div>`;
  const os=S.orders,vt=S.vales.filter(v=>diaDe(v.t)===DIA()).reduce((a,v)=>a+v.valor,0),tot=os.reduce((a,o)=>a+o.total,0)+vt,tm=os.length?(tot-vt)/os.length:0;
  const grp=f=>{const g={};os.forEach(o=>{const k=f(o);g[k]=(g[k]||0)+o.total});return Object.entries(g).sort((a,b)=>b[1]-a[1])};
  const it={};os.forEach(o=>o.itens.forEach(i=>{const k=i.n.split(' + ')[0];it[k]=it[k]||{q:0,v:0};it[k].q+=i.q;it[k].v+=i.q*i.p}));
@@ -370,15 +371,22 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='kpay'){const tl=LIMS.filter(isLim).some(id=>inCart(carts.totem,id)>0);if(tl&&(!kslot||fechado(kslot)||estoura(carts.totem,kslot)))err='O horário escolhido encheu ou encerrou. Volte ao cardápio e escolha outro.';else if(faltaEst(carts.totem))err=`${item(faltaEst(carts.totem)).nome}: só restam ${estOf(faltaEst(carts.totem))}.`;else if(!kname.trim())err='Escreva seu nome para chamarmos você.';else{err='';kpag=v;payBox(sum(carts.totem),'totem');return}}
  else if(a==='adv'){const o=S.orders.find(x=>x.n==b.dataset.n);if(o){o.st=STS[STS.indexOf(o.st)+1]||o.st;save()}}
  else if(a==='off'){S.off=S.off.includes(id)?S.off.filter(x=>x!==id):[...S.off,id];Object.values(carts).forEach(c=>Object.keys(c).forEach(k=>{if(c[k].id===id)delete c[k]}));save()}
- else if(a==='lock'){owner=false;pin=''}
+ else if(a==='lock'){owner=false;pin='';if(db)db.auth.signOut().catch(()=>{})}
  else if(a==='reset'&&!db){S=seed();S.lim=2;S.limT=2;save()}
  render()});
-document.addEventListener('submit',e=>{if(e.target.id!=='pinf')return;e.preventDefault();if(pin===PIN){owner=true;pinErr=''}else pinErr='Senha incorreta.';pin='';render()});
+document.addEventListener('submit',async e=>{if(e.target.id!=='pinf')return;e.preventDefault();
+ if(!db){if(pin===PIN){owner=true;pinErr=''}else pinErr='Senha incorreta.';pin='';render();return}
+ if(!email.trim()||!pin){pinErr='Digite o e-mail e a senha.';render();return}
+ entrando=true;pinErr='';render();
+ try{const{error}=await db.auth.signInWithPassword({email:email.trim(),password:pin});if(error)throw error;owner=true}
+ catch(x){pinErr=/invalid/i.test(x.message||'')?'E-mail ou senha incorretos.':'Não consegui entrar. Confira a internet e tente de novo.'}
+ entrando=false;pin='';render()});
+if(db&&route()==='dono')db.auth.getSession().then(({data})=>{if(data&&data.session){owner=true;render()}}).catch(()=>{});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;const pos=e.target.selectionStart;render();const q=$('#busca');if(q){q.focus();q.setSelectionRange(pos,pos)}return}
  if(e.target.dataset&&e.target.dataset.v!==undefined&&e.target.closest('.panel')&&route()==='pais'&&e.target.matches('input,select')){vf[e.target.dataset.v]=e.target.value;if(e.target.dataset.v==='outro'){const b=document.querySelector('[data-a=vpay]');const val=parseFloat(String(vf.outro).replace(',','.'))||0;if(b)b.textContent='Pagar '+brl(val)+' com Pix'}return}
  if(e.target.id==='estq'){estQ=e.target.value;const pos=e.target.selectionStart;render();const q=$('#estq');if(q){q.focus();q.setSelectionRange(pos,pos)}return}
- const f=e.target.dataset.f;if(!f)return;if(f==='kname')kname=e.target.value;else if(f==='pin')pin=e.target.value;else form[f]=e.target.value});
+ const f=e.target.dataset.f;if(!f)return;if(f==='kname')kname=e.target.value;else if(f==='pin')pin=e.target.value;else if(f==='email')email=e.target.value;else form[f]=e.target.value});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 function aoMudar(){checarMeus();{const ks=keys(),novos=[...ks].filter(k=>!vistos.has(k));vistos=ks;if(novos.length&&route()==='cozinha'){const k=novos[novos.length-1],o=k[0]==='o'?S.orders.find(x=>'o'+x.n===k):null,v=k[0]==='v'?S.vales.find(x=>'v'+x.n===k):null;avisar(o?`Pedido novo: ${o.nome}${o.turma?' · '+o.turma:''} (${o.slot})`:v?`Pais pagaram ${brl(v.valor)} para ${v.nome}`:'Pedido novo')}}const r=route();if(r==='aluno'){const t=$('#track');if(t)t.innerHTML=track()}else if(r!=='totem')render()}
 window.addEventListener('storage',e=>{if(db||e.key!==K)return;S=load();aoMudar()});
