@@ -160,6 +160,9 @@ const vagaAgora=()=>{const n=nowMin();return SLOTS.find(x=>smin(x)>=n)||SLOTS[SL
 const TAP=byName('Tapioca').id;
 const LIMS=[CUS,TAP];
 const isLim=id=>!semIntervalo()&&LIMS.includes(id);
+const MIS=byName('Misto quente').id,HORA=[CUS,TAP,MIS];
+const precisaHora=id=>!semIntervalo()&&HORA.includes(id);
+const cartHora=c=>Object.values(c).some(l=>precisaHora(l.id));
 const limOf=id=>id===TAP?S.limT:S.lim;
 const usado=(s,id=CUS)=>{const nm=item(id).nome;return S.orders.filter(o=>(o.vaga||o.slot)===s).reduce((a,o)=>a+o.itens.filter(i=>i.n.startsWith(nm)).reduce((b,i)=>b+i.q,0),0)};
 const resta=(s,id=CUS)=>Math.max(0,limOf(id)-usado(s,id));
@@ -177,10 +180,10 @@ function addLine(m,id,adds,q=1){const k=id+'|'+[...adds].sort().join(',');const 
 
 function ctl(mode,m){if(isOff(m.id))return'';const q=inCart(carts[mode],m.id);
  if(isLim(m.id)&&!livres(m.id,carts[mode]).length)return`<span class="err" style="margin:0">${q?q+' na sacola · limite':'Esgotado'}<br>hoje</span>`;
- if(m.ad)return`<button class="add" data-a="opt" data-m="${mode}" data-id="${m.id}">${q?'+ Outro ('+q+')':'Escolher'}</button>`;
+ if(m.ad||precisaHora(m.id))return`<button class="add" data-a="opt" data-m="${mode}" data-id="${m.id}">${q?'+ Outro ('+q+')':'Escolher'}</button>`;
  return q?`<div class="qty"><button data-a="rem" data-m="${mode}" data-id="${m.id}" aria-label="Tirar um">−</button><b>${q}</b><button data-a="add" data-m="${mode}" data-id="${m.id}" aria-label="Mais um" ${cabe(carts[mode],m.id)?'':'disabled'}>+</button></div>`
  :`<button class="add" data-a="add" data-m="${mode}" data-id="${m.id}">Adicionar</button>`}
-const card=(mode,m)=>`<article class="item ${isOff(m.id)?'off':''}"><div class="ic">${icon(m.ic)}</div><div><h3>${m.nome}</h3>${m.ad?'<p>Adicionais: frango +R$ 3 · queijo ou presunto +R$ 2</p>':''}${ultimas(m.id)}${isLim(m.id)?`<p><b>Máx. ${limOf(m.id)} por horário</b>${' · escolha o horário ao pedir'}</p>`:''}<span class="price">${brl(m.preco)}</span></div><div class="ctl">${ctl(mode,m)}</div></article>`;
+const card=(mode,m)=>`<article class="item ${isOff(m.id)?'off':''}"><div class="ic">${icon(m.ic)}</div><div><h3>${m.nome}</h3>${m.ad?'<p>Adicionais: frango +R$ 3 · queijo ou presunto +R$ 2</p>':''}${ultimas(m.id)}${isLim(m.id)?`<p><b>Máx. ${limOf(m.id)} por horário</b>${' · escolha o horário ao pedir'}</p>`:precisaHora(m.id)?'<p>Escolha o horário ao pedir</p>':''}<span class="price">${brl(m.preco)}</span></div><div class="ctl">${ctl(mode,m)}</div></article>`;
 const bagLines=(c,m)=>Object.entries(c).map(([k,l])=>`<div class="line" style="align-items:center"><span>${l.q}× ${lname(l)}</span><span style="display:flex;align-items:center;gap:4px"><span class="price">${brl(unit(l)*l.q)}</span><button data-a="del" data-m="${m}" data-k="${k}" aria-label="Tirar ${lname(l)}" style="background:transparent;min-width:44px;padding:0;font-size:20px;color:var(--mute)">×</button></span></div>`).join('');
 
 const slotPicker=()=>`<label>Quando vai retirar?</label><div class="wrap">${slotsHoje().map(s=>{const f=fechado(s),x=!f&&estoura(carts.aluno,s);return`<button class="chip" data-a="slot" data-v="${s}" aria-pressed="${s===form.slot}" ${f||x?'disabled':''}>${s}${f?' <small style="font-weight:500;opacity:.8">· encerrado</small>':x?' <small style="font-weight:500;opacity:.8">· lotado</small>':''}</button>`}).join('')}</div><p class="note" style="margin:6px 0 0">Pedidos fecham ${corte()} minutos antes de cada intervalo.</p>`;
@@ -196,7 +199,7 @@ function aluno(){if(!aberto())return fechadaHTML('Pedidos fechados agora')+`<sec
   <div class="total"><span>Total</span><span>${brl(tot)}</span></div>
   ${paisMode?`<label for="resp">Seu nome (responsável)</label><input id="resp" data-f="resp" value="${esc(form.resp||'')}" placeholder="Ex.: Ana, mãe da Maria">`:''}<label for="nome">Nome do aluno</label><input id="nome" data-f="nome" value="${esc(form.nome)}" autocomplete="name">
   <label for="turma">Turma</label><select id="turma" data-f="turma"><option value="">Escolha</option>${TURMAS.map(t=>`<option ${t===form.turma?'selected':''}>${t}</option>`).join('')}</select>
-  ${semIntervalo()?`<label>Retirada</label><p class="obs" style="margin:0">Hoje é dia de prova e não tem intervalo. O pedido fica separado no balcão com o seu nome.</p>`:slotPicker()}
+  ${semIntervalo()?`<label>Retirada</label><p class="obs" style="margin:0">Hoje é dia de prova e não tem intervalo. O pedido fica separado no balcão com o seu nome.</p>`:cartHora(carts.aluno)?slotPicker():`<label>Retirada</label><p class="obs" style="margin:0">Retire no balcão quando quiser, é só falar o seu nome. Só cuscuz, tapioca e misto têm horário.</p>`}
   <label for="obs">Observação (sabor, sem açúcar…)</label><textarea id="obs" data-f="obs">${esc(form.obs)}</textarea>
   <label>Pagamento</label><div class="wrap">${['Pix','Cartão','Crédito'].map(p=>`<button class="chip" data-a="pag" data-v="${p}" aria-pressed="${p===form.pag}">${p==='Crédito'?'Crédito da cantina':p}</button>`).join('')}</div>
   <p class="note">Saldo de crédito (recarregado pelos pais): <b>${brl(S.saldo)}</b></p>
@@ -217,9 +220,9 @@ function qr(){let r='',x=97531;for(let i=0;i<25;i++)for(let j=0;j<25;j++){x=(x*1
 function modal(html){$('#box').innerHTML=html;$('#modal').hidden=false;const b=$('#box button');b&&b.focus()}
 function closeModal(){$('#modal').hidden=true;opt=null}
 function optBox(){const m=item(opt.id),p=m.preco+opt.adds.reduce((a,k)=>a+ADDS.find(x=>x[0]===k)[2],0);
- modal(`<div class="ic" style="margin:0 auto 8px;width:64px;height:64px">${icon(m.ic,48)}</div><h2>${m.nome}</h2><p class="note">Escolha os adicionais (opcional)</p>
- ${ADDS.map(([k,n,v])=>`<button class="tg" data-a="tg" data-v="${k}" aria-pressed="${opt.adds.includes(k)}"><span>${opt.adds.includes(k)?'✓ ':''}${n}</span><span>+ ${brl(v)}</span></button>`).join('')}
- ${isLim(opt.id)?`<p style="margin:18px 0 6px;font-weight:600">Para qual horário?</p><div class="wrap" style="justify-content:center">${slotsHoje().map(s=>{const f=fechado(s),r=f?0:resta(s,opt.id)-inCart(carts[opt.m],opt.id),ok=r>0;return`<button class="chip" data-a="oslot" data-v="${s}" aria-pressed="${s===opt.slot}" ${ok?'':'disabled'}>${s} <small style="font-weight:500;opacity:.8">· ${f?'encerrado':ok?(r===1?'1 vaga':r+' vagas'):'lotado'}</small></button>`}).join('')}</div><p class="note" style="margin:6px 0 0">Horários lotados ou encerrados ficam bloqueados. O pedido todo é retirado no horário escolhido.</p>`:''}
+ modal(`<div class="ic" style="margin:0 auto 8px;width:64px;height:64px">${icon(m.ic,48)}</div><h2>${m.nome}</h2>${m.ad?'<p class="note">Escolha os adicionais (opcional)</p>':''}
+ ${(m.ad?ADDS:[]).map(([k,n,v])=>`<button class="tg" data-a="tg" data-v="${k}" aria-pressed="${opt.adds.includes(k)}"><span>${opt.adds.includes(k)?'✓ ':''}${n}</span><span>+ ${brl(v)}</span></button>`).join('')}
+ ${precisaHora(opt.id)?`<p style="margin:18px 0 6px;font-weight:600">Para qual horário?</p><div class="wrap" style="justify-content:center">${slotsHoje().map(s=>{const f=fechado(s),lim=isLim(opt.id),r=f?0:lim?resta(s,opt.id)-inCart(carts[opt.m],opt.id):1,ok=r>0;return`<button class="chip" data-a="oslot" data-v="${s}" aria-pressed="${s===opt.slot}" ${ok?'':'disabled'}>${s}${f||lim?` <small style="font-weight:500;opacity:.8">· ${f?'encerrado':ok?(r===1?'1 vaga':r+' vagas'):'lotado'}</small>`:''}</button>`}).join('')}</div><p class="note" style="margin:6px 0 0">Horários lotados ou encerrados ficam bloqueados. O pedido todo é retirado no horário escolhido.</p>`:''}
  ${opt.err?`<p class="err" role="alert">${esc(opt.err)}</p>`:''}
  <button class="go" data-a="optok">Adicionar · ${brl(p)}</button><button class="ghost" data-a="close">Cancelar</button>`)}
 function payBox(tot,mode){const p=mode==='totem'?kpag:form.pag;
@@ -228,7 +231,7 @@ function payBox(tot,mode){const p=mode==='totem'?kpag:form.pag;
  :`<p>Debitar <b>${brl(tot)}</b> do crédito da cantina. Saldo atual: ${brl(S.saldo)}.</p>`;
  modal(`<h2>Pagamento · ${brl(tot)}</h2>${body}<button class="go" data-a="ok" data-m="${mode}">Simular pagamento aprovado</button><button class="ghost" data-a="close">Cancelar</button>`)}
 function place(mode){const c=carts[mode],tot=sum(c),n=db?proxN():++S.seq,t=mode==='totem';
- const tl=t&&LIMS.filter(isLim).some(id=>inCart(c,id)>0);const o={n,nome:(t?kname:form.nome).trim(),turma:t?'':form.turma,slot:t?(tl?kslot:'Agora (totem)'):form.slot,vaga:t?(tl?kslot:vagaAgora()):form.slot,itens:Object.values(c).map(l=>({n:lname(l),q:l.q,p:unit(l)})),obs:t?'':form.obs.trim(),total:tot,pag:t?kpag:form.pag,origem:t?'Totem':paisMode?'Pais':'App',resp:!t&&paisMode?(form.resp||'').trim():'',st:'novo',t:Date.now()};
+ const tl=t&&cartHora(c);const o={n,nome:(t?kname:form.nome).trim(),turma:t?'':form.turma,slot:t?(tl?kslot:'Agora (totem)'):form.slot,vaga:t?(tl?kslot:vagaAgora()):form.slot,itens:Object.values(c).map(l=>({n:lname(l),q:l.q,p:unit(l)})),obs:t?'':form.obs.trim(),total:tot,pag:t?kpag:form.pag,origem:t?'Totem':paisMode?'Pais':'App',resp:!t&&paisMode?(form.resp||'').trim():'',st:'novo',t:Date.now()};
  Object.values(c).forEach(l=>{if(estOf(l.id)!==null)S.est[l.id]=Math.max(0,S.est[l.id]-l.q)});if(o.pag==='Crédito')S.saldo-=tot;S.orders.push(o);if(!t){S.mine.push(n);form.obs=''}carts[mode]={};save();return o}
 
 function totem(){let inner;const c=carts.totem,tot=sum(c),n=count(c);
@@ -238,7 +241,7 @@ function totem(){let inner;const c=carts.totem,tot=sum(c),n=count(c);
   <div class="kgrid">${MENU.filter(m=>(kcat==='Todos'||m.cat===kcat)&&!isOff(m.id)).map(m=>`<div class="kcard" aria-pressed="${inCart(c,m.id)>0}"><div class="ic" style="width:64px;height:64px">${icon(m.ic,48)}</div><div class="n">${m.nome}</div><div class="price">${brl(m.preco)}</div>${ctl('totem',m)}</div>`).join('')}</div></div>
   <div class="kbar"><button class="ghost" style="margin:0" data-a="kcancel">Cancelar</button><button class="go" style="margin:0" data-a="kreview" ${n?'':'disabled'}>Pagar · ${brl(tot)}</button></div>`;
  else if(kstep==='pay')inner=`<div class="khead"><h2>Confira seu pedido</h2></div><div class="kbody">${bagLines(c,"totem")}
-  <div class="total"><span>Total</span><span>${brl(tot)}</span></div>${LIMS.filter(isLim).some(id=>inCart(c,id)>0)&&kslot?`<p class="obs" style="margin:0 0 8px">Retirada no intervalo das <b>${kslot}</b></p>`:''}<label for="kname">Seu nome, para chamarmos no balcão</label><input id="kname" data-f="kname" value="${esc(kname)}">
+  <div class="total"><span>Total</span><span>${brl(tot)}</span></div>${cartHora(c)&&kslot?`<p class="obs" style="margin:0 0 8px">Retirada no intervalo das <b>${kslot}</b></p>`:''}<label for="kname">Seu nome, para chamarmos no balcão</label><input id="kname" data-f="kname" value="${esc(kname)}">
   ${err?`<p class="err" role="alert">${esc(err)}</p>`:''}<div class="kpay"><button data-a="kpay" data-v="Pix">Pagar com Pix</button><button data-a="kpay" data-v="Cartão">Cartão na maquininha</button></div></div>
   <div class="kbar"><button class="ghost" style="margin:0" data-a="kback">Voltar ao cardápio</button></div>`;
  else inner=`<div class="ksplash"><div class="pop"><h2 style="color:var(--goldl)">Pedido confirmado!</h2><p style="font:600 34px/1.1 var(--serif);margin:14px 0 0">${esc(kdone.nome)}</p><p>Sua senha</p><div class="big" style="color:var(--goldl)">${kdone.n}</div><p>${kdone.slot&&kdone.slot!=='Agora (totem)'?`Retire no intervalo das <b>${kdone.slot}</b>. `:''}Quando seu nome aparecer no painel, é só retirar no balcão.</p><button class="cta" data-a="kcancel">Novo pedido</button></div></div>`;
@@ -340,10 +343,10 @@ function render(){const r=route();if(!pronto){$('#app').innerHTML=`<section clas
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,m=b.dataset.m,id=b.dataset.id,v=b.dataset.v;
  if(a==='add'){if(cabe(carts[m],id)){addLine(m,id,[]);err=''}else err=`Só temos ${estOf(id)} ${item(id).nome} no estoque.`}
  else if(a==='rem')addLine(m,id,[],-1);
- else if(a==='opt'){const lv=isLim(id)?livres(id,carts[m]):[],cur=m==='aluno'?form.slot:kslot;opt={m,id,adds:[],slot:lv.includes(cur)?cur:(lv[0]||''),err:''};optBox();return}
+ else if(a==='opt'){const lv=isLim(id)?livres(id,carts[m]):precisaHora(id)?slotsHoje().filter(s=>!fechado(s)):[],cur=m==='aluno'?form.slot:kslot;opt={m,id,adds:[],slot:lv.includes(cur)?cur:(lv[0]||''),err:''};optBox();return}
  else if(a==='oslot'){opt.slot=v;opt.err='';optBox();return}
  else if(a==='tg'){opt.adds=opt.adds.includes(v)?opt.adds.filter(x=>x!==v):[...opt.adds,v];optBox();return}
- else if(a==='optok'){const lim=isLim(opt.id),nm=item(opt.id).nome.toLowerCase();
+ else if(a==='optok'){const lim=precisaHora(opt.id),nm=item(opt.id).nome.toLowerCase();
   if(lim){if(!opt.slot){opt.err='Escolha um horário.';optBox();return}
    const c2={...carts[opt.m],_t:{id:opt.id,adds:[],q:1}};const ex=estoura(c2,opt.slot);
    if(ex){opt.err=`Esse horário não tem vaga para todos os itens limitados da sua sacola. Escolha outro.`;optBox();return}
@@ -361,7 +364,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='tobag'){$('#bag').scrollIntoView({behavior:'smooth'});return}
  else if(a==='pay'&&!aberto()){}
  else if(a==='pay'){const c=carts.aluno,tot=sum(c);
-  err=!count(c)?'Adicione pelo menos um item.':faltaEst(c)?`${item(faltaEst(c)).nome}: só restam ${estOf(faltaEst(c))} no estoque. Ajuste a sacola.`:!form.nome.trim()?'Escreva o nome do aluno.':!form.turma?'Escolha a turma.':(semIntervalo()&&(form.slot=BALCAO),!form.slot)?'Escolha o horário de retirada.':fechado(form.slot)?'Esse horário já encerrou. Escolha o próximo.':estoura(c,form.slot)?`${form.slot} não tem vaga para todos os ${item(estoura(c,form.slot)).nome.toLowerCase()}s da sacola. Tire um ou escolha outro horário.`:form.pag==='Crédito'&&S.saldo<tot?'Saldo de crédito insuficiente.':'';
+  err=!count(c)?'Adicione pelo menos um item.':faltaEst(c)?`${item(faltaEst(c)).nome}: só restam ${estOf(faltaEst(c))} no estoque. Ajuste a sacola.`:!form.nome.trim()?'Escreva o nome do aluno.':!form.turma?'Escolha a turma.':((semIntervalo()||!cartHora(c))?(form.slot=BALCAO):(form.slot===BALCAO&&(form.slot='')),!form.slot)?'Escolha o horário de retirada.':fechado(form.slot)?'Esse horário já encerrou. Escolha o próximo.':estoura(c,form.slot)?`${form.slot} não tem vaga para todos os ${item(estoura(c,form.slot)).nome.toLowerCase()}s da sacola. Tire um ou escolha outro horário.`:form.pag==='Crédito'&&S.saldo<tot?'Saldo de crédito insuficiente.':'';
   if(!err){payBox(tot,'aluno');return}}
  else if(a==='ok'){prepararSom();if(m!=='totem')ativarPush();closeModal();const o=place(m);stMine[o.n]=o.st;
   if(m==='totem'){kdone=o;kstep='done';clearTimeout(ktimer);ktimer=setTimeout(()=>{if(kstep==='done'){kstep='splash';kname='';route()==='totem'&&render()}},15000)}
@@ -387,7 +390,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='kcancel'){carts.totem={};kname='';kslot='';kstep='splash';err=''}
  else if(a==='kreview'){kstep='pay';err=''}else if(a==='kback')kstep='menu';
  else if(a==='kpay'&&!aberto()){kstep='splash';carts.totem={}}
- else if(a==='kpay'){const tl=LIMS.filter(isLim).some(id=>inCart(carts.totem,id)>0);if(tl&&(!kslot||fechado(kslot)||estoura(carts.totem,kslot)))err='O horário escolhido encheu ou encerrou. Volte ao cardápio e escolha outro.';else if(faltaEst(carts.totem))err=`${item(faltaEst(carts.totem)).nome}: só restam ${estOf(faltaEst(carts.totem))}.`;else if(!kname.trim())err='Escreva seu nome para chamarmos você.';else{err='';kpag=v;payBox(sum(carts.totem),'totem');return}}
+ else if(a==='kpay'){const tl=cartHora(carts.totem);if(tl&&(!kslot||fechado(kslot)||estoura(carts.totem,kslot)))err='O horário escolhido encheu ou encerrou. Volte ao cardápio e escolha outro.';else if(faltaEst(carts.totem))err=`${item(faltaEst(carts.totem)).nome}: só restam ${estOf(faltaEst(carts.totem))}.`;else if(!kname.trim())err='Escreva seu nome para chamarmos você.';else{err='';kpag=v;payBox(sum(carts.totem),'totem');return}}
  else if(a==='adv'){const o=S.orders.find(x=>x.n==b.dataset.n);if(o){o.st=STS[STS.indexOf(o.st)+1]||o.st;save()}}
  else if(a==='off'){S.off=S.off.includes(id)?S.off.filter(x=>x!==id):[...S.off,id];Object.values(carts).forEach(c=>Object.keys(c).forEach(k=>{if(c[k].id===id)delete c[k]}));save()}
  else if(a==='lock'){owner=false;pin='';if(db)db.auth.signOut().catch(()=>{})}
